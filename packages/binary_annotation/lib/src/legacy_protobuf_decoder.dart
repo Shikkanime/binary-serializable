@@ -15,6 +15,7 @@ enum ProtoKind {
 
 /// Description of one field of a protobuf message for [decodeProtobuf].
 class ProtoField {
+  /// Describes a single field in a [ProtoSchema].
   const ProtoField(
     this.name,
     this.kind, {
@@ -34,6 +35,7 @@ class ProtoField {
 
 /// Description of a protobuf message, indexed by field number.
 class ProtoSchema {
+  /// Creates a [ProtoSchema] indexed by wire field number.
   const ProtoSchema(this.fields);
 
   final Map<int, ProtoField> fields;
@@ -67,59 +69,88 @@ Map<String, dynamic> _decodeProtobufRange(
       reader.skip(wireType);
       continue;
     }
-
     if (wireType == 2 && field.repeated && _isPackable(field.kind)) {
-      final packedEnd = reader.pushLimit();
-      while (reader.offset < packedEnd) {
-        _add(values, field, _readScalar(reader, field, wireType));
-      }
+      _decodePackedField(reader, values, field, wireType);
       continue;
     }
-
-    switch (field.kind) {
-      case ProtoKind.string:
-        if (wireType != 2) {
-          reader.skip(wireType);
-        } else {
-          _add(values, field, reader.readString());
-        }
-      case ProtoKind.bytes:
-        if (wireType != 2) {
-          reader.skip(wireType);
-        } else {
-          _add(values, field, reader.readBytes());
-        }
-      case ProtoKind.integer:
-      case ProtoKind.boolean:
-      case ProtoKind.enumeration:
-        if (wireType != 0) {
-          reader.skip(wireType);
-        } else {
-          _add(values, field, _readScalar(reader, field, wireType));
-        }
-      case ProtoKind.floating:
-        if (wireType == 1) {
-          _add(values, field, reader.readDouble());
-        } else if (wireType == 5) {
-          _add(values, field, reader.readFloat());
-        } else {
-          reader.skip(wireType);
-        }
-      case ProtoKind.message:
-        if (wireType != 2) {
-          reader.skip(wireType);
-        } else {
-          final nestedEnd = reader.pushLimit();
-          _add(
-            values,
-            field,
-            _decodeProtobufRange(reader, nestedEnd, field.message!),
-          );
-        }
-    }
+    _decodeField(reader, values, field, wireType);
   }
 
   return values;
+}
+
+void _decodePackedField(
+  ProtobufReader reader,
+  Map<String, dynamic> values,
+  ProtoField field,
+  int wireType,
+) {
+  final packedEnd = reader.pushLimit();
+  while (reader.offset < packedEnd) {
+    _add(values, field, _readScalar(reader, field, wireType));
+  }
+}
+
+void _decodeField(
+  ProtobufReader reader,
+  Map<String, dynamic> values,
+  ProtoField field,
+  int wireType,
+) {
+  switch (field.kind) {
+    case ProtoKind.string:
+      _readWithWire(reader, values, field, wireType, 2, reader.readString);
+    case ProtoKind.bytes:
+      _readWithWire(reader, values, field, wireType, 2, reader.readBytes);
+    case ProtoKind.integer:
+    case ProtoKind.boolean:
+    case ProtoKind.enumeration:
+      _readWithWire(
+        reader,
+        values,
+        field,
+        wireType,
+        0,
+        () => _readScalar(reader, field, wireType),
+      );
+    case ProtoKind.floating:
+      _decodeFloatField(reader, values, field, wireType);
+    case ProtoKind.message:
+      _readWithWire(reader, values, field, wireType, 2, () {
+        final nestedEnd = reader.pushLimit();
+        return _decodeProtobufRange(reader, nestedEnd, field.message!);
+      });
+  }
+}
+
+void _readWithWire(
+  ProtobufReader reader,
+  Map<String, dynamic> values,
+  ProtoField field,
+  int wireType,
+  int expectedWire,
+  Object? Function() read,
+) {
+  if (wireType != expectedWire) {
+    reader.skip(wireType);
+    return;
+  }
+  _add(values, field, read());
+}
+
+void _decodeFloatField(
+  ProtobufReader reader,
+  Map<String, dynamic> values,
+  ProtoField field,
+  int wireType,
+) {
+  if (wireType == 1) {
+    _add(values, field, reader.readDouble());
+  } else if (wireType == 5) {
+    _add(values, field, reader.readFloat());
+  } else {
+    reader.skip(wireType);
+  }
 }
 
 bool _isPackable(ProtoKind kind) =>

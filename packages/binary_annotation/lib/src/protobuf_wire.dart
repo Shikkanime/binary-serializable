@@ -10,6 +10,7 @@ const int _two32 = 0x100000000;
 /// 10-byte negative two's-complement), ZigZag `sint`, fixed32/fixed64,
 /// float32/float64, UTF-8 strings, raw bytes, and fast ISO-8601 `DateTime`.
 class ProtobufReader {
+  /// Creates a reader over [_bytes] starting at [offset] up to [end].
   ProtobufReader(this._bytes, [this.offset = 0, int? end])
     : end = end ?? _bytes.length;
 
@@ -210,6 +211,7 @@ class ProtobufReader {
 
 /// Fast growing Protobuf wire writer matching `kotlinx.serialization` conventions.
 class ProtobufWriter {
+  /// Creates a growing writer with [initialCapacity] bytes.
   ProtobufWriter([int initialCapacity = 128])
     : _buffer = Uint8List(initialCapacity);
 

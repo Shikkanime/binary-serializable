@@ -10,6 +10,18 @@ permissions:
   contents: read
 
 jobs:
+  dart-lint:
+    name: Dart Linter
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v7
+
+      - name: Run Dart Linter
+        uses: Shikkanime/dart-linter@master
+        with:
+          args: '--explain'
+
   verify:
     name: Format, Analyze, Test & JS Check
     runs-on: ubuntu-latest

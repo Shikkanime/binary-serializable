@@ -5,14 +5,7 @@
 /// match the Dart core library.
 DateTime parseFastDateTime(String raw) {
   final len = raw.length;
-  if (len < 16) return DateTime.parse(raw);
-
-  // Check YYYY-MM-DD(T|t| )HH:mm separators.
-  final sep = raw.codeUnitAt(10);
-  if (raw.codeUnitAt(4) != 0x2d ||
-      raw.codeUnitAt(7) != 0x2d ||
-      (sep != 0x54 && sep != 0x74 && sep != 0x20) ||
-      raw.codeUnitAt(13) != 0x3a) {
+  if (len < 16 || !_hasIsoSeparators(raw)) {
     return DateTime.parse(raw);
   }
 
@@ -21,52 +14,14 @@ DateTime parseFastDateTime(String raw) {
   final day = _parse2(raw, 8);
   final hour = _parse2(raw, 11);
   final minute = _parse2(raw, 14);
-  if (year < 0 ||
-      month < 1 ||
-      month > 12 ||
-      day < 1 ||
-      day > 31 ||
-      hour < 0 ||
-      hour > 23 ||
-      minute < 0 ||
-      minute > 59) {
+  if (!_isValidDateParts(year, month, day) ||
+      !_isValidTimeParts(hour, minute)) {
     return DateTime.parse(raw);
   }
 
-  var pos = 16;
-  var second = 0;
-  var millisecond = 0;
-  var microsecond = 0;
-
-  if (pos < len && raw.codeUnitAt(pos) == 0x3a) {
-    if (pos + 3 > len) return DateTime.parse(raw);
-    second = _parse2(raw, pos + 1);
-    if (second < 0 || second > 60) return DateTime.parse(raw);
-    pos += 3;
-
-    if (pos < len && raw.codeUnitAt(pos) == 0x2e) {
-      pos++;
-      final fracStart = pos;
-      var fracValue = 0;
-      var digits = 0;
-      while (pos < len) {
-        final d = raw.codeUnitAt(pos) - 0x30;
-        if (d < 0 || d > 9) break;
-        if (digits < 6) {
-          fracValue = fracValue * 10 + d;
-          digits++;
-        }
-        pos++;
-      }
-      if (pos == fracStart) return DateTime.parse(raw);
-      while (digits < 6) {
-        fracValue *= 10;
-        digits++;
-      }
-      millisecond = fracValue ~/ 1000;
-      microsecond = fracValue % 1000;
-    }
-  }
+  final tail = _parseSecondsAndFraction(raw, 16, len);
+  if (tail == null) return DateTime.parse(raw);
+  final (pos, second, millisecond, microsecond) = tail;
 
   if (pos == len) {
     return DateTime(
@@ -81,68 +36,121 @@ DateTime parseFastDateTime(String raw) {
     );
   }
 
-  final tz = raw.codeUnitAt(pos);
-  if (pos + 1 == len && (tz == 0x5a || tz == 0x7a)) {
-    return DateTime.utc(
-      year,
-      month,
-      day,
-      hour,
-      minute,
-      second,
-      millisecond,
-      microsecond,
-    );
-  }
+  final offsetMinutes = _parseTimezoneOffsetMinutes(raw, pos, len);
+  if (offsetMinutes == null) return DateTime.parse(raw);
 
-  if (tz == 0x2b || tz == 0x2d) {
-    final sign = tz == 0x2d ? -1 : 1;
-    final remaining = len - (pos + 1);
-    int offsetHours;
-    int offsetMinutes;
-    if (remaining == 5 && raw.codeUnitAt(pos + 3) == 0x3a) {
-      offsetHours = _parse2(raw, pos + 1);
-      offsetMinutes = _parse2(raw, pos + 4);
-    } else if (remaining == 4) {
-      offsetHours = _parse2(raw, pos + 1);
-      offsetMinutes = _parse2(raw, pos + 3);
-    } else if (remaining == 2) {
-      offsetHours = _parse2(raw, pos + 1);
-      offsetMinutes = 0;
-    } else {
-      return DateTime.parse(raw);
-    }
-    if (offsetHours < 0 ||
-        offsetHours > 23 ||
-        offsetMinutes < 0 ||
-        offsetMinutes > 59) {
-      return DateTime.parse(raw);
-    }
-    final utc = DateTime.utc(
-      year,
-      month,
-      day,
-      hour,
-      minute,
-      second,
-      millisecond,
-      microsecond,
-    );
-    final totalMinutes = sign * (offsetHours * 60 + offsetMinutes);
-    if (totalMinutes == 0) return utc;
-    return utc.subtract(Duration(minutes: totalMinutes));
-  }
-
-  return DateTime.parse(raw);
+  final utc = DateTime.utc(
+    year,
+    month,
+    day,
+    hour,
+    minute,
+    second,
+    millisecond,
+    microsecond,
+  );
+  if (offsetMinutes == 0) return utc;
+  return utc.subtract(Duration(minutes: offsetMinutes));
 }
 
 /// Formats [value] as an ISO-8601 string.
 String formatFastDateTime(DateTime value) => value.toIso8601String();
 
+bool _hasIsoSeparators(String raw) {
+  if (raw.codeUnitAt(4) != 0x2d ||
+      raw.codeUnitAt(7) != 0x2d ||
+      raw.codeUnitAt(13) != 0x3a) {
+    return false;
+  }
+  final sep = raw.codeUnitAt(10);
+  return sep == 0x54 || sep == 0x74 || sep == 0x20;
+}
+
+bool _isValidDateParts(int year, int month, int day) {
+  if (year < 0 || month < 1 || month > 12) return false;
+  return day >= 1 && day <= 31;
+}
+
+bool _isValidTimeParts(int hour, int minute) =>
+    hour >= 0 && hour <= 23 && minute >= 0 && minute <= 59;
+
+(int pos, int second, int millisecond, int microsecond)?
+_parseSecondsAndFraction(String raw, int start, int len) {
+  if (start >= len || raw.codeUnitAt(start) != 0x3a) {
+    return (start, 0, 0, 0);
+  }
+  if (start + 3 > len) return null;
+  final second = _parse2(raw, start + 1);
+  if (second < 0 || second > 60) return null;
+
+  final afterSec = start + 3;
+  if (afterSec >= len || raw.codeUnitAt(afterSec) != 0x2e) {
+    return (afterSec, second, 0, 0);
+  }
+  final frac = _parseFraction(raw, afterSec + 1, len);
+  if (frac == null) return null;
+  return (frac.$1, second, frac.$2, frac.$3);
+}
+
+(int pos, int millisecond, int microsecond)? _parseFraction(
+  String raw,
+  int start,
+  int len,
+) {
+  var pos = start;
+  var fracValue = 0;
+  var digits = 0;
+  while (pos < len) {
+    final d = raw.codeUnitAt(pos) - 0x30;
+    if (d < 0 || d > 9) break;
+    if (digits < 6) {
+      fracValue = fracValue * 10 + d;
+      digits++;
+    }
+    pos++;
+  }
+  if (pos == start) return null;
+  while (digits < 6) {
+    fracValue *= 10;
+    digits++;
+  }
+  return (pos, fracValue ~/ 1000, fracValue % 1000);
+}
+
+int? _parseTimezoneOffsetMinutes(String raw, int pos, int len) {
+  final tz = raw.codeUnitAt(pos);
+  if (pos + 1 == len && (tz == 0x5a || tz == 0x7a)) return 0;
+  if (tz != 0x2b && tz != 0x2d) return null;
+
+  final sign = tz == 0x2d ? -1 : 1;
+  final hm = _parseOffsetHourMinute(raw, pos + 1, len - (pos + 1));
+  if (hm == null || !_isValidTimeParts(hm.$1, hm.$2)) return null;
+  return sign * (hm.$1 * 60 + hm.$2);
+}
+
+(int hours, int minutes)? _parseOffsetHourMinute(
+  String raw,
+  int start,
+  int remaining,
+) {
+  if (remaining == 5 && raw.codeUnitAt(start + 2) == 0x3a) {
+    return (_parse2(raw, start), _parse2(raw, start + 3));
+  }
+  if (remaining == 4) {
+    return (_parse2(raw, start), _parse2(raw, start + 2));
+  }
+  if (remaining == 2) {
+    return (_parse2(raw, start), 0);
+  }
+  return null;
+}
+
+bool _isDigit(int code) => code >= 0 && code <= 9;
+
 int _parse2(String s, int offset) {
   final a = s.codeUnitAt(offset) - 0x30;
   final b = s.codeUnitAt(offset + 1) - 0x30;
-  if (a < 0 || a > 9 || b < 0 || b > 9) return -1;
+  if (!_isDigit(a) || !_isDigit(b)) return -1;
   return a * 10 + b;
 }
 

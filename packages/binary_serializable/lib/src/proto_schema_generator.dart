@@ -102,35 +102,36 @@ class ProtoSchemaGenerator extends Generator {
     String selfUri,
     Set<String> imports,
   ) {
-    if (type != null) {
-      if (ModelInspector.isCoreType(type, 'String') ||
-          ModelInspector.isCoreType(type, 'DateTime')) {
-        return (kind: 'string', message: null);
-      }
-      if (ModelInspector.isCoreType(type, 'int')) {
-        return (kind: 'integer', message: null);
-      }
-      if (ModelInspector.isCoreType(type, 'double')) {
-        return (kind: 'floating', message: null);
-      }
-      if (ModelInspector.isCoreType(type, 'bool')) {
-        return (kind: 'boolean', message: null);
-      }
-      if (ModelInspector.isUint8List(type)) {
-        return (kind: 'bytes', message: null);
-      }
-      if (ModelInspector.isProtoMessage(type)) {
-        final element = (type as InterfaceType).element as ClassElement;
-        final uri = _generatedUri(element);
-        if (uri != selfUri) imports.add(uri);
-        return (kind: 'message', message: _schemaName(element.displayName));
-      }
+    if (type == null) {
+      throw StateError(
+        'Cannot map field "${field.name}" of type unknown '
+        'in ${field.element.enclosingElement.displayName} to a protobuf kind',
+      );
+    }
+    final scalar = _scalarKind(type);
+    if (scalar != null) return (kind: scalar, message: null);
+    if (ModelInspector.isProtoMessage(type)) {
+      final element = (type as InterfaceType).element as ClassElement;
+      final uri = _generatedUri(element);
+      if (uri != selfUri) imports.add(uri);
+      return (kind: 'message', message: _schemaName(element.displayName));
     }
     throw StateError(
-      'Cannot map field "${field.name}" of type '
-      '${type?.getDisplayString() ?? 'unknown'} '
+      'Cannot map field "${field.name}" of type ${type.getDisplayString()} '
       'in ${field.element.enclosingElement.displayName} to a protobuf kind',
     );
+  }
+
+  String? _scalarKind(DartType type) {
+    if (ModelInspector.isCoreType(type, 'String') ||
+        ModelInspector.isCoreType(type, 'DateTime')) {
+      return 'string';
+    }
+    if (ModelInspector.isCoreType(type, 'int')) return 'integer';
+    if (ModelInspector.isCoreType(type, 'double')) return 'floating';
+    if (ModelInspector.isCoreType(type, 'bool')) return 'boolean';
+    if (ModelInspector.isUint8List(type)) return 'bytes';
+    return null;
   }
 
   String _literal(

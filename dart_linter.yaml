@@ -1,0 +1,39 @@
+exclude:
+  - "**/*.g.dart"
+  - "**/*.proto.dart"
+  - "**/.dart_tool/**"
+  - "**/build/**"
+
+complexity:
+  enabled: true
+  max_complexity: 15
+  split_test_callbacks: true
+
+max_condition_operands:
+  enabled: true
+  max_operands: 3
+
+mergeable_if_return:
+  enabled: true
+
+consecutive_where:
+  enabled: true
+
+where_not_null:
+  enabled: true
+
+constant_order:
+  enabled: true
+
+dartdoc:
+  enabled: true
+  include_private: false
+  forbid_on_properties: false
+  exclude_test_files: true
+
+unused_functions:
+  enabled: true
+  check_public: false
+
+conventions:
+  enabled: true

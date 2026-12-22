@@ -10,6 +10,7 @@ enum IntWireMode { varint, signedZigZag, fixed64 }
 
 /// Metadata for a Dart enum mirroring a Kotlin enum.
 class EnumSpec {
+  /// Creates an [EnumSpec].
   const EnumSpec({
     required this.name,
     required this.wireConstants,
@@ -23,6 +24,7 @@ class EnumSpec {
 
 /// Metadata for a single serialized field of a model class.
 class FieldSpec {
+  /// Creates a [FieldSpec].
   const FieldSpec({
     required this.element,
     required this.name,

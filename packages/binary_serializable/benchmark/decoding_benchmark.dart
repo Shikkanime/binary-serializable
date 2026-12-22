@@ -52,21 +52,25 @@ void main() {
   final largeSchema = pageSchema(sampleAnimeDetailProtoSchema);
 
   // Sanity check that every decoder round-trips cleanly on this runtime.
-  if (SampleAnimeSummary.fromProtobuf(summaryProto).id != summary.id ||
-      SampleAnimeSummary.fromCbor(summaryCbor).id != summary.id ||
-      SampleAnimeDetail.fromProtobuf(detailProto).createdAt !=
-          detail.createdAt ||
-      SampleAnimeDetail.fromCbor(detailCbor).createdAt != detail.createdAt ||
+  final summaryOk =
+      SampleAnimeSummary.fromProtobuf(summaryProto).id == summary.id &&
+      SampleAnimeSummary.fromCbor(summaryCbor).id == summary.id;
+  final detailOk =
+      SampleAnimeDetail.fromProtobuf(detailProto).createdAt ==
+          detail.createdAt &&
+      SampleAnimeDetail.fromCbor(detailCbor).createdAt == detail.createdAt;
+  final pageOk =
       SamplePagedResult.fromProtobuf(
             largeProto,
             SampleAnimeDetail.fromProtobuf,
-          ).data.length !=
-          50 ||
+          ).data.length ==
+          50 &&
       SamplePagedResult.fromCbor(
             largeCbor,
             SampleAnimeDetail.fromCbor,
-          ).data.length !=
-          50) {
+          ).data.length ==
+          50;
+  if (!summaryOk || !detailOk || !pageOk) {
     throw StateError('Sanity check failed.');
   }
 

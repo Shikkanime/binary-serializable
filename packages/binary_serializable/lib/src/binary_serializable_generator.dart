@@ -225,15 +225,32 @@ class BinarySerializableGenerator
     if (type is TypeParameterType && typeParams.contains(type.element.name)) {
       return 'fromProtobuf${type.element.name}(reader.readBytesView())';
     }
-    if (ModelInspector.isCoreType(type, 'String')) {
-      return 'reader.readString()';
+    final scalar = _protoScalarReadExpr(type, intMode, wireVar);
+    if (scalar != null) return scalar;
+    final enumSpec = ModelInspector.inspectEnum(type);
+    if (enumSpec != null) return _protoEnumDecodeExpr(enumSpec);
+    if (ModelInspector.isBinarySerializable(type)) {
+      final cls = (type as InterfaceType).element as ClassElement;
+      if (cls.library == currentLibrary) {
+        return '_\$${cls.displayName}ReadProtobuf(reader, reader.pushLimit())';
+      }
+      return '${cls.displayName}.fromProtobuf(reader.readBytesView())';
     }
+    throw StateError(
+      'Unsupported Protobuf field type: ${type.getDisplayString()}',
+    );
+  }
+
+  String? _protoScalarReadExpr(
+    DartType type,
+    IntWireMode intMode,
+    String? wireVar,
+  ) {
+    if (ModelInspector.isCoreType(type, 'String')) return 'reader.readString()';
     if (ModelInspector.isCoreType(type, 'DateTime')) {
       return 'reader.readDateTime()';
     }
-    if (ModelInspector.isCoreType(type, 'bool')) {
-      return 'reader.readBool()';
-    }
+    if (ModelInspector.isCoreType(type, 'bool')) return 'reader.readBool()';
     if (ModelInspector.isCoreType(type, 'int')) {
       return switch (intMode) {
         IntWireMode.varint => 'reader.readVarint()',
@@ -246,23 +263,8 @@ class BinarySerializableGenerator
           ? '($wireVar == 5 ? reader.readFloat() : reader.readDouble())'
           : 'reader.readDouble()';
     }
-    if (ModelInspector.isUint8List(type)) {
-      return 'reader.readBytes()';
-    }
-    final enumSpec = ModelInspector.inspectEnum(type);
-    if (enumSpec != null) {
-      return _protoEnumDecodeExpr(enumSpec);
-    }
-    if (ModelInspector.isBinarySerializable(type)) {
-      final cls = (type as InterfaceType).element as ClassElement;
-      if (cls.library == currentLibrary) {
-        return '_\$${cls.displayName}ReadProtobuf(reader, reader.pushLimit())';
-      }
-      return '${cls.displayName}.fromProtobuf(reader.readBytesView())';
-    }
-    throw StateError(
-      'Unsupported Protobuf field type: ${type.getDisplayString()}',
-    );
+    if (ModelInspector.isUint8List(type)) return 'reader.readBytes()';
+    return null;
   }
 
   String _protoEnumDecodeExpr(EnumSpec spec) {
@@ -636,36 +638,10 @@ class BinarySerializableGenerator
     if (type is TypeParameterType && typeParams.contains(type.element.name)) {
       return 'fromCbor${type.element.name}(reader.readRawItemView())';
     }
-    if (ModelInspector.isCoreType(type, 'String')) {
-      return 'reader.readString()';
-    }
-    if (ModelInspector.isCoreType(type, 'DateTime')) {
-      return 'reader.readDateTime()';
-    }
-    if (ModelInspector.isCoreType(type, 'int')) {
-      return 'reader.readInt()';
-    }
-    if (ModelInspector.isCoreType(type, 'double')) {
-      return 'reader.readDouble()';
-    }
-    if (ModelInspector.isCoreType(type, 'bool')) {
-      return 'reader.readBool()';
-    }
-    if (ModelInspector.isUint8List(type)) {
-      return 'reader.readBytes()';
-    }
+    final scalar = _cborScalarReadExpr(type);
+    if (scalar != null) return scalar;
     final enumSpec = ModelInspector.inspectEnum(type);
-    if (enumSpec != null) {
-      final fallback = enumSpec.hasUnknown
-          ? '${enumSpec.name}.unknown'
-          : '${enumSpec.name}.${enumSpec.wireConstants.first}';
-      final cases = [
-        for (final c in enumSpec.wireConstants)
-          '${ModelInspector.quote(c)} => ${enumSpec.name}.$c',
-        '_ => $fallback',
-      ].join(', ');
-      return 'switch (reader.readString()) { $cases }';
-    }
+    if (enumSpec != null) return _cborEnumDecodeExpr(enumSpec);
     if (ModelInspector.isBinarySerializable(type)) {
       final cls = (type as InterfaceType).element as ClassElement;
       if (cls.library == currentLibrary) {
@@ -674,6 +650,30 @@ class BinarySerializableGenerator
       return '${cls.displayName}.fromCbor(reader.readRawItemView())';
     }
     throw StateError('Unsupported CBOR field type: ${type.getDisplayString()}');
+  }
+
+  String? _cborScalarReadExpr(DartType type) {
+    if (ModelInspector.isCoreType(type, 'String')) return 'reader.readString()';
+    if (ModelInspector.isCoreType(type, 'DateTime')) {
+      return 'reader.readDateTime()';
+    }
+    if (ModelInspector.isCoreType(type, 'int')) return 'reader.readInt()';
+    if (ModelInspector.isCoreType(type, 'double')) return 'reader.readDouble()';
+    if (ModelInspector.isCoreType(type, 'bool')) return 'reader.readBool()';
+    if (ModelInspector.isUint8List(type)) return 'reader.readBytes()';
+    return null;
+  }
+
+  String _cborEnumDecodeExpr(EnumSpec spec) {
+    final fallback = spec.hasUnknown
+        ? '${spec.name}.unknown'
+        : '${spec.name}.${spec.wireConstants.first}';
+    final cases = [
+      for (final c in spec.wireConstants)
+        '${ModelInspector.quote(c)} => ${spec.name}.$c',
+      '_ => $fallback',
+    ].join(', ');
+    return 'switch (reader.readString()) { $cases }';
   }
 
   // ---------------------------------------------------------------------------
@@ -767,75 +767,32 @@ class BinarySerializableGenerator
   }) {
     if (_isList(type)) {
       final elem = (type as InterfaceType).typeArguments.single;
-      out.writeln('${indent}writer.writeArrayHeader($valueExpr.length);');
-      out.writeln('${indent}for (final item in $valueExpr) {');
-      _emitCborWriteValue(
+      _emitCborWriteList(
         out,
         elem,
-        'item',
+        valueExpr,
         typeParams,
         currentLibrary,
-        indent: '$indent  ',
+        indent,
       );
-      out.writeln('$indent}');
       return;
     }
     if (_isMap(type)) {
       final args = (type as InterfaceType).typeArguments;
-      out.writeln('${indent}writer.writeMapHeader($valueExpr.length);');
-      out.writeln('${indent}for (final entry in $valueExpr.entries) {');
-      _emitCborWriteValue(
+      _emitCborWriteMap(
         out,
         args[0],
-        'entry.key',
-        typeParams,
-        currentLibrary,
-        indent: '$indent  ',
-      );
-      _emitCborWriteValue(
-        out,
         args[1],
-        'entry.value',
+        valueExpr,
         typeParams,
         currentLibrary,
-        indent: '$indent  ',
-      );
-      out.writeln('$indent}');
-      return;
-    }
-    if (type is TypeParameterType && typeParams.contains(type.element.name)) {
-      out.writeln(
-        '${indent}writer.writeRawBytes(toCbor${type.element.name}($valueExpr));',
+        indent,
       );
       return;
     }
-    if (ModelInspector.isCoreType(type, 'String')) {
-      out.writeln('${indent}writer.writeString($valueExpr);');
-      return;
-    }
-    if (ModelInspector.isCoreType(type, 'DateTime')) {
-      out.writeln('${indent}writer.writeDateTime($valueExpr);');
-      return;
-    }
-    if (ModelInspector.isCoreType(type, 'int')) {
-      out.writeln('${indent}writer.writeInt($valueExpr);');
-      return;
-    }
-    if (ModelInspector.isCoreType(type, 'double')) {
-      out.writeln('${indent}writer.writeDouble($valueExpr);');
-      return;
-    }
-    if (ModelInspector.isCoreType(type, 'bool')) {
-      out.writeln('${indent}writer.writeBool($valueExpr);');
-      return;
-    }
-    if (ModelInspector.isUint8List(type)) {
-      out.writeln('${indent}writer.writeBytes($valueExpr);');
-      return;
-    }
-    final enumSpec = ModelInspector.inspectEnum(type);
-    if (enumSpec != null) {
-      out.writeln('${indent}writer.writeString($valueExpr.name);');
+    final scalar = _cborScalarWriteStmt(type, valueExpr, typeParams);
+    if (scalar != null) {
+      out.writeln('$indent$scalar');
       return;
     }
     if (ModelInspector.isBinarySerializable(type)) {
@@ -850,6 +807,89 @@ class BinarySerializableGenerator
       return;
     }
     throw StateError('Unsupported CBOR field type: ${type.getDisplayString()}');
+  }
+
+  void _emitCborWriteList(
+    StringBuffer out,
+    DartType elem,
+    String valueExpr,
+    List<String> typeParams,
+    LibraryElement currentLibrary,
+    String indent,
+  ) {
+    out.writeln('${indent}writer.writeArrayHeader($valueExpr.length);');
+    out.writeln('${indent}for (final item in $valueExpr) {');
+    _emitCborWriteValue(
+      out,
+      elem,
+      'item',
+      typeParams,
+      currentLibrary,
+      indent: '$indent  ',
+    );
+    out.writeln('$indent}');
+  }
+
+  void _emitCborWriteMap(
+    StringBuffer out,
+    DartType keyType,
+    DartType valueType,
+    String valueExpr,
+    List<String> typeParams,
+    LibraryElement currentLibrary,
+    String indent,
+  ) {
+    out.writeln('${indent}writer.writeMapHeader($valueExpr.length);');
+    out.writeln('${indent}for (final entry in $valueExpr.entries) {');
+    _emitCborWriteValue(
+      out,
+      keyType,
+      'entry.key',
+      typeParams,
+      currentLibrary,
+      indent: '$indent  ',
+    );
+    _emitCborWriteValue(
+      out,
+      valueType,
+      'entry.value',
+      typeParams,
+      currentLibrary,
+      indent: '$indent  ',
+    );
+    out.writeln('$indent}');
+  }
+
+  String? _cborScalarWriteStmt(
+    DartType type,
+    String valueExpr,
+    List<String> typeParams,
+  ) {
+    if (type is TypeParameterType && typeParams.contains(type.element.name)) {
+      return 'writer.writeRawBytes(toCbor${type.element.name}($valueExpr));';
+    }
+    if (ModelInspector.isCoreType(type, 'String')) {
+      return 'writer.writeString($valueExpr);';
+    }
+    if (ModelInspector.isCoreType(type, 'DateTime')) {
+      return 'writer.writeDateTime($valueExpr);';
+    }
+    if (ModelInspector.isCoreType(type, 'int')) {
+      return 'writer.writeInt($valueExpr);';
+    }
+    if (ModelInspector.isCoreType(type, 'double')) {
+      return 'writer.writeDouble($valueExpr);';
+    }
+    if (ModelInspector.isCoreType(type, 'bool')) {
+      return 'writer.writeBool($valueExpr);';
+    }
+    if (ModelInspector.isUint8List(type)) {
+      return 'writer.writeBytes($valueExpr);';
+    }
+    if (ModelInspector.inspectEnum(type) != null) {
+      return 'writer.writeString($valueExpr.name);';
+    }
+    return null;
   }
 
   // ---------------------------------------------------------------------------

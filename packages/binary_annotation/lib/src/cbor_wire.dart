@@ -11,6 +11,7 @@ const int _two32 = 0x100000000;
 /// indefinite-length containers/strings, semantic tags, float16/32/64, and
 /// zero-copy sub-item slicing.
 class CborReader {
+  /// Creates a reader over [_bytes] starting at [offset] up to [end].
   CborReader(this._bytes, [this.offset = 0, int? end])
     : end = end ?? _bytes.length;
 
@@ -329,69 +330,64 @@ class CborReader {
         _readArg(add);
       case 2:
       case 3:
-        if (add == 31) {
-          while (true) {
-            _requireBytes(1);
-            if (_bytes[offset] == 0xff) {
-              offset++;
-              return;
-            }
-            skip();
-          }
-        }
-        final len = _readArg(add);
-        _requireBytes(len);
-        offset += len;
+        _skipBytesOrString(add);
       case 4:
-        if (add == 31) {
-          while (true) {
-            _requireBytes(1);
-            if (_bytes[offset] == 0xff) {
-              offset++;
-              return;
-            }
-            skip();
-          }
-        }
-        final n = _readArg(add);
-        for (var i = 0; i < n; i++) {
-          skip();
-        }
+        _skipItems(add, itemsPerEntry: 1);
       case 5:
-        if (add == 31) {
-          while (true) {
-            _requireBytes(1);
-            if (_bytes[offset] == 0xff) {
-              offset++;
-              return;
-            }
-            skip();
-            skip();
-          }
-        }
-        final n = _readArg(add);
-        for (var i = 0; i < n; i++) {
-          skip();
-          skip();
-        }
+        _skipItems(add, itemsPerEntry: 2);
       case 6:
         _readArg(add);
         skip();
       case 7:
-        if (add == 24) {
-          _requireBytes(1);
-          offset += 1;
-        } else if (add == 25) {
-          _requireBytes(2);
-          offset += 2;
-        } else if (add == 26) {
-          _requireBytes(4);
-          offset += 4;
-        } else if (add == 27) {
-          _requireBytes(8);
-          offset += 8;
-        }
+        _skipSimpleOrFloat(add);
     }
+  }
+
+  void _skipBytesOrString(int add) {
+    if (add == 31) {
+      _skipIndefinite(itemsPerEntry: 1);
+      return;
+    }
+    final len = _readArg(add);
+    _requireBytes(len);
+    offset += len;
+  }
+
+  void _skipItems(int add, {required int itemsPerEntry}) {
+    if (add == 31) {
+      _skipIndefinite(itemsPerEntry: itemsPerEntry);
+      return;
+    }
+    final total = _readArg(add) * itemsPerEntry;
+    for (var i = 0; i < total; i++) {
+      skip();
+    }
+  }
+
+  void _skipIndefinite({required int itemsPerEntry}) {
+    while (true) {
+      _requireBytes(1);
+      if (_bytes[offset] == 0xff) {
+        offset++;
+        return;
+      }
+      for (var j = 0; j < itemsPerEntry; j++) {
+        skip();
+      }
+    }
+  }
+
+  void _skipSimpleOrFloat(int add) {
+    final width = switch (add) {
+      24 => 1,
+      25 => 2,
+      26 => 4,
+      27 => 8,
+      _ => 0,
+    };
+    if (width == 0) return;
+    _requireBytes(width);
+    offset += width;
   }
 
   static double _decodeFloat16(int half) {
@@ -412,6 +408,7 @@ class CborReader {
 /// Fast zero-dependency RFC 8949 CBOR writer emitting compact definite-length
 /// maps and arrays compatible with `kotlinx.serialization` `defaultCbor`.
 class CborWriter {
+  /// Creates a growing writer with [initialCapacity] bytes.
   CborWriter([int initialCapacity = 128])
     : _buffer = Uint8List(initialCapacity);
 
