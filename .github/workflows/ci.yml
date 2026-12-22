@@ -17,10 +17,11 @@ jobs:
       - name: Checkout repository
         uses: actions/checkout@v7
 
-      - name: Run Dart Linter
-        uses: Shikkanime/dart-linter@master
+      - name: Run Linter
+        uses: Shikkanime/linter@master
         with:
-          args: '--explain'
+          mode: dart
+          dart-args: '--explain'
 
   verify:
     name: Format, Analyze, Test & JS Check

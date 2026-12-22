@@ -3,5 +3,6 @@ include: package:lints/recommended.yaml
 plugins:
   dart_linter:
     git:
-      url: https://github.com/Shikkanime/dart-linter.git
+      url: https://github.com/Shikkanime/linter.git
       ref: master
+      path: dart
