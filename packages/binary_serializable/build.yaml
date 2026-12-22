@@ -1,4 +1,13 @@
 builders:
+  binary_serializable:
+    import: "package:binary_serializable/builder.dart"
+    builder_factories: ["binarySerializableBuilder"]
+    build_extensions:
+      ".dart": [".binary.g.part"]
+    auto_apply: dependents
+    build_to: cache
+    applies_builders: ["source_gen:combining_builder"]
+
   proto_schemas:
     import: "package:binary_serializable/builder.dart"
     builder_factories: ["protoSchemaBuilder"]
@@ -11,6 +20,9 @@ builders:
 targets:
   $default:
     builders:
+      binary_serializable:binary_serializable:
+        generate_for:
+          - test/fixtures/**.dart
       binary_serializable:proto_schemas:
         generate_for:
           - test/fixtures/**.dart

@@ -1,0 +1,24 @@
+name: binary_serializable
+description: >-
+  Build-runner code generator producing single-pass zero-copy Protobuf and
+  CBOR decoders and encoders mirroring kotlinx.serialization.
+version: 0.2.0
+repository: https://github.com/Shikkanime/binary-serializable
+resolution: workspace
+
+environment:
+  sdk: '>=3.13.0 <4.0.0'
+
+dependencies:
+  analyzer: '>=14.0.0 <15.0.0'
+  binary_annotation: ^0.2.0
+  build: ^5.0.0
+  source_gen: ^4.3.1
+
+dev_dependencies:
+  build_runner: ^2.16.0
+  cbor: ^6.5.1
+  json_annotation: ^4.12.0
+  json_serializable: ^6.14.1
+  lints: ^6.0.0
+  test: ^1.28.0

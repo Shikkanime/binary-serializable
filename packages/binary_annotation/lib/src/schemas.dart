@@ -1,8 +1,6 @@
-import 'protobuf_decoder.dart';
+import 'legacy_protobuf_decoder.dart';
 
 /// Page envelope shared by paged endpoints mirroring `PageDto<T>`.
-///
-/// The four pagination fields are written once; an endpoint only declares the schema of its rows.
 ProtoSchema pageSchema(ProtoSchema element) => ProtoSchema({
   1: ProtoField('data', ProtoKind.message, repeated: true, message: element),
   2: ProtoField('page', ProtoKind.integer),

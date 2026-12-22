@@ -11,7 +11,7 @@ permissions:
 
 jobs:
   verify:
-    name: Format, Analyze & Test
+    name: Format, Analyze, Test & JS Check
     runs-on: ubuntu-latest
     steps:
       - name: Checkout repository
@@ -22,14 +22,24 @@ jobs:
         with:
           sdk: stable
 
-      - name: Install dependencies
+      - name: Install workspace dependencies
         run: dart pub get
 
       - name: Verify formatting
         run: dart format --output=none --set-exit-if-changed .
 
-      - name: Analyze
-        run: dart analyze --fatal-infos
+      - name: Analyze and test binary_annotation
+        working-directory: packages/binary_annotation
+        run: |
+          dart analyze --fatal-infos
+          dart test
 
-      - name: Run tests
-        run: dart test
+      - name: Analyze and test binary_serializable
+        working-directory: packages/binary_serializable
+        run: |
+          dart analyze --fatal-infos
+          dart test
+
+      - name: Verify dart2js compilation
+        working-directory: packages/binary_serializable
+        run: dart compile js -O2 benchmark/decoding_benchmark.dart -o /tmp/binary_bench.js

@@ -2,10 +2,10 @@
 // dart format width=80
 
 // **************************************************************************
-// _ProtoSchemaGenerator
+// ProtoSchemaGenerator
 // **************************************************************************
 
-import 'package:binary_serializable/binary_serializable.dart';
+import 'package:binary_annotation/binary_annotation.dart';
 
 /// Protobuf schema of SampleImage, mirroring the Kotlin DTO field order.
 const sampleImageProtoSchema = ProtoSchema({

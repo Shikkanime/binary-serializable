@@ -1,0 +1,15 @@
+name: binary_annotation
+description: >-
+  Zero-dependency runtime annotations, zero-copy Protobuf reader/writer,
+  streaming RFC 8949 CBOR reader/writer, and fast ISO-8601 DateTime parser
+  for binary_serializable.
+version: 0.2.0
+repository: https://github.com/Shikkanime/binary-serializable
+resolution: workspace
+
+environment:
+  sdk: '>=3.13.0 <4.0.0'
+
+dev_dependencies:
+  lints: ^6.0.0
+  test: ^1.28.0

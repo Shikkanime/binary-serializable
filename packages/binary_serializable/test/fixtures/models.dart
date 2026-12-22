@@ -1,9 +1,12 @@
-import 'package:binary_serializable/binary_serializable.dart';
+import 'dart:typed_data';
+
+import 'package:binary_annotation/binary_annotation.dart';
 import 'package:json_annotation/json_annotation.dart';
 
-part 'sample_models.g.dart';
+import 'nested_external.dart';
 
-// Mirrors Kotlin enum declaration order; `unknown` is excluded from wire values.
+part 'models.g.dart';
+
 // ignore: constant_identifier_names
 enum SamplePlatform {
   // ignore: constant_identifier_names
@@ -19,7 +22,6 @@ enum SamplePlatform {
   unknown,
 }
 
-// Mirrors Kotlin enum with explicit @ProtoOrder ranks independent of Dart order.
 enum SampleLocale {
   @ProtoOrder(2)
   // ignore: constant_identifier_names
@@ -42,6 +44,7 @@ enum SampleAgeRating { ALL, AGE_12, AGE_16, AGE_18, unknown }
 // ignore: constant_identifier_names
 enum SampleGenre { ACTION, ADVENTURE, COMEDY, DRAMA, FANTASY, unknown }
 
+@BinarySerializable()
 @ProtoMessage()
 @JsonSerializable()
 class SampleImage {
@@ -53,10 +56,17 @@ class SampleImage {
 
   factory SampleImage.fromJson(Map<String, dynamic> json) =>
       _$SampleImageFromJson(json);
-
   Map<String, dynamic> toJson() => _$SampleImageToJson(this);
+
+  factory SampleImage.fromProtobuf(Uint8List bytes) =>
+      _$SampleImageFromProtobuf(bytes);
+  Uint8List toProtobuf() => _$SampleImageToProtobuf(this);
+
+  factory SampleImage.fromCbor(Uint8List bytes) => _$SampleImageFromCbor(bytes);
+  Uint8List toCbor() => _$SampleImageToCbor(this);
 }
 
+@BinarySerializable()
 @ProtoMessage()
 @JsonSerializable()
 class SampleLocalization {
@@ -69,10 +79,18 @@ class SampleLocalization {
 
   factory SampleLocalization.fromJson(Map<String, dynamic> json) =>
       _$SampleLocalizationFromJson(json);
-
   Map<String, dynamic> toJson() => _$SampleLocalizationToJson(this);
+
+  factory SampleLocalization.fromProtobuf(Uint8List bytes) =>
+      _$SampleLocalizationFromProtobuf(bytes);
+  Uint8List toProtobuf() => _$SampleLocalizationToProtobuf(this);
+
+  factory SampleLocalization.fromCbor(Uint8List bytes) =>
+      _$SampleLocalizationFromCbor(bytes);
+  Uint8List toCbor() => _$SampleLocalizationToCbor(this);
 }
 
+@BinarySerializable()
 @ProtoMessage()
 @JsonSerializable()
 class SampleAnimePlatform {
@@ -85,10 +103,18 @@ class SampleAnimePlatform {
 
   factory SampleAnimePlatform.fromJson(Map<String, dynamic> json) =>
       _$SampleAnimePlatformFromJson(json);
-
   Map<String, dynamic> toJson() => _$SampleAnimePlatformToJson(this);
+
+  factory SampleAnimePlatform.fromProtobuf(Uint8List bytes) =>
+      _$SampleAnimePlatformFromProtobuf(bytes);
+  Uint8List toProtobuf() => _$SampleAnimePlatformToProtobuf(this);
+
+  factory SampleAnimePlatform.fromCbor(Uint8List bytes) =>
+      _$SampleAnimePlatformFromCbor(bytes);
+  Uint8List toCbor() => _$SampleAnimePlatformToCbor(this);
 }
 
+@BinarySerializable()
 @ProtoMessage()
 @JsonSerializable()
 class SampleAnimeSummary {
@@ -109,10 +135,18 @@ class SampleAnimeSummary {
 
   factory SampleAnimeSummary.fromJson(Map<String, dynamic> json) =>
       _$SampleAnimeSummaryFromJson(json);
-
   Map<String, dynamic> toJson() => _$SampleAnimeSummaryToJson(this);
+
+  factory SampleAnimeSummary.fromProtobuf(Uint8List bytes) =>
+      _$SampleAnimeSummaryFromProtobuf(bytes);
+  Uint8List toProtobuf() => _$SampleAnimeSummaryToProtobuf(this);
+
+  factory SampleAnimeSummary.fromCbor(Uint8List bytes) =>
+      _$SampleAnimeSummaryFromCbor(bytes);
+  Uint8List toCbor() => _$SampleAnimeSummaryToCbor(this);
 }
 
+@BinarySerializable()
 @ProtoMessage()
 @JsonSerializable(explicitToJson: true)
 class SampleAnimeDetail {
@@ -144,10 +178,18 @@ class SampleAnimeDetail {
 
   factory SampleAnimeDetail.fromJson(Map<String, dynamic> json) =>
       _$SampleAnimeDetailFromJson(json);
-
   Map<String, dynamic> toJson() => _$SampleAnimeDetailToJson(this);
+
+  factory SampleAnimeDetail.fromProtobuf(Uint8List bytes) =>
+      _$SampleAnimeDetailFromProtobuf(bytes);
+  Uint8List toProtobuf() => _$SampleAnimeDetailToProtobuf(this);
+
+  factory SampleAnimeDetail.fromCbor(Uint8List bytes) =>
+      _$SampleAnimeDetailFromCbor(bytes);
+  Uint8List toCbor() => _$SampleAnimeDetailToCbor(this);
 }
 
+@BinarySerializable()
 @ProtoMessage()
 @JsonSerializable()
 class SampleReordered {
@@ -162,10 +204,64 @@ class SampleReordered {
 
   factory SampleReordered.fromJson(Map<String, dynamic> json) =>
       _$SampleReorderedFromJson(json);
-
   Map<String, dynamic> toJson() => _$SampleReorderedToJson(this);
+
+  factory SampleReordered.fromProtobuf(Uint8List bytes) =>
+      _$SampleReorderedFromProtobuf(bytes);
+  Uint8List toProtobuf() => _$SampleReorderedToProtobuf(this);
+
+  factory SampleReordered.fromCbor(Uint8List bytes) =>
+      _$SampleReorderedFromCbor(bytes);
+  Uint8List toCbor() => _$SampleReorderedToCbor(this);
 }
 
+@BinarySerializable()
+class SampleRichMetrics {
+  final double temperature;
+  final double? nullableScore;
+  @ProtoSigned()
+  final int delta;
+  @ProtoFixed()
+  final int timestampFixed;
+  final int negativeInt;
+  final int? nullableInt;
+  final bool? nullableBool;
+  final Uint8List payloadBytes;
+  final Uint8List? optionalBytes;
+  final Map<String, int> counters;
+  final Map<String, SampleImage> namedImages;
+  @JsonKey(name: 'custom_wire_name')
+  final String customName;
+  final ExternalTag externalTag;
+  final List<ExternalTag> tags;
+
+  const SampleRichMetrics({
+    required this.temperature,
+    this.nullableScore,
+    required this.delta,
+    required this.timestampFixed,
+    required this.negativeInt,
+    this.nullableInt,
+    this.nullableBool,
+    required this.payloadBytes,
+    this.optionalBytes,
+    required this.counters,
+    required this.namedImages,
+    required this.customName,
+    required this.externalTag,
+    required this.tags,
+  });
+
+  factory SampleRichMetrics.fromProtobuf(Uint8List bytes) =>
+      _$SampleRichMetricsFromProtobuf(bytes);
+  Uint8List toProtobuf() => _$SampleRichMetricsToProtobuf(this);
+
+  factory SampleRichMetrics.fromCbor(Uint8List bytes) =>
+      _$SampleRichMetricsFromCbor(bytes);
+  Uint8List toCbor() => _$SampleRichMetricsToCbor(this);
+}
+
+@BinarySerializable(genericArgumentFactories: true)
 class SamplePagedResult<T> {
   final List<T> data;
   final int page;
@@ -193,4 +289,20 @@ class SamplePagedResult<T> {
     (json['totalPages'] as num).toInt(),
     (json['totalElements'] as num).toInt(),
   );
+
+  factory SamplePagedResult.fromProtobuf(
+    Uint8List bytes,
+    T Function(Uint8List) fromProtobufT,
+  ) => _$SamplePagedResultFromProtobuf(bytes, fromProtobufT);
+
+  Uint8List toProtobuf(Uint8List Function(T) toProtobufT) =>
+      _$SamplePagedResultToProtobuf(this, toProtobufT);
+
+  factory SamplePagedResult.fromCbor(
+    Uint8List bytes,
+    T Function(Uint8List) fromCborT,
+  ) => _$SamplePagedResultFromCbor(bytes, fromCborT);
+
+  Uint8List toCbor(Uint8List Function(T) toCborT) =>
+      _$SamplePagedResultToCbor(this, toCborT);
 }
