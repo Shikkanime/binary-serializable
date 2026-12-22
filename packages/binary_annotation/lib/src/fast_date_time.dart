@@ -1,4 +1,4 @@
-/// Fast zero-regex parser for standard ISO-8601 timestamps produced by Kotlin
+/// Fast zero-regex parser for ISO-8601 string [raw] produced by Kotlin
 /// (`YYYY-MM-DDTHH:mm[:ss[.fraction]][Z|±HH:mm|±HHmm]`).
 ///
 /// Falls back to [DateTime.parse] for any non-standard input so semantics always
@@ -56,6 +56,7 @@ DateTime parseFastDateTime(String raw) {
 /// Formats [value] as an ISO-8601 string.
 String formatFastDateTime(DateTime value) => value.toIso8601String();
 
+/// Returns whether [raw] contains valid ISO-8601 date/time separators.
 bool _hasIsoSeparators(String raw) {
   if (raw.codeUnitAt(4) != 0x2d ||
       raw.codeUnitAt(7) != 0x2d ||
@@ -66,14 +67,18 @@ bool _hasIsoSeparators(String raw) {
   return sep == 0x54 || sep == 0x74 || sep == 0x20;
 }
 
+/// Returns whether [year], [month], and [day] are in basic calendar bounds.
 bool _isValidDateParts(int year, int month, int day) {
   if (year < 0 || month < 1 || month > 12) return false;
   return day >= 1 && day <= 31;
 }
 
+/// Returns whether [hour] and [minute] are valid 24-hour clock values.
 bool _isValidTimeParts(int hour, int minute) =>
     hour >= 0 && hour <= 23 && minute >= 0 && minute <= 59;
 
+/// Parses optional seconds and fractional digits from [raw] between [start]
+/// and [len].
 (int pos, int second, int millisecond, int microsecond)?
 _parseSecondsAndFraction(String raw, int start, int len) {
   if (start >= len || raw.codeUnitAt(start) != 0x3a) {
@@ -92,6 +97,7 @@ _parseSecondsAndFraction(String raw, int start, int len) {
   return (frac.$1, second, frac.$2, frac.$3);
 }
 
+/// Parses fractional second digits from [raw] between [start] and [len].
 (int pos, int millisecond, int microsecond)? _parseFraction(
   String raw,
   int start,
@@ -117,6 +123,7 @@ _parseSecondsAndFraction(String raw, int start, int len) {
   return (pos, fracValue ~/ 1000, fracValue % 1000);
 }
 
+/// Parses a timezone suffix (`Z` or `±HH[:mm]`) from [raw] at [pos]..[len].
 int? _parseTimezoneOffsetMinutes(String raw, int pos, int len) {
   final tz = raw.codeUnitAt(pos);
   if (pos + 1 == len && (tz == 0x5a || tz == 0x7a)) return 0;
@@ -128,6 +135,8 @@ int? _parseTimezoneOffsetMinutes(String raw, int pos, int len) {
   return sign * (hm.$1 * 60 + hm.$2);
 }
 
+/// Parses timezone offset hours/minutes from [raw] at [start] with [remaining]
+/// characters left.
 (int hours, int minutes)? _parseOffsetHourMinute(
   String raw,
   int start,
@@ -145,8 +154,10 @@ int? _parseTimezoneOffsetMinutes(String raw, int pos, int len) {
   return null;
 }
 
+/// Returns whether zero-based digit [code] is between `0` and `9`.
 bool _isDigit(int code) => code >= 0 && code <= 9;
 
+/// Parses two ASCII digits from [s] starting at [offset], or `-1` if invalid.
 int _parse2(String s, int offset) {
   final a = s.codeUnitAt(offset) - 0x30;
   final b = s.codeUnitAt(offset + 1) - 0x30;
@@ -154,6 +165,7 @@ int _parse2(String s, int offset) {
   return a * 10 + b;
 }
 
+/// Parses four ASCII digits from [s] starting at [offset], or `-1` if invalid.
 int _parse4(String s, int offset) {
   final a = _parse2(s, offset);
   final b = _parse2(s, offset + 2);

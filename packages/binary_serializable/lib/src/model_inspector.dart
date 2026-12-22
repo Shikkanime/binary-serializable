@@ -10,21 +10,27 @@ enum IntWireMode { varint, signedZigZag, fixed64 }
 
 /// Metadata for a Dart enum mirroring a Kotlin enum.
 class EnumSpec {
-  /// Creates an [EnumSpec].
+  /// Creates an [EnumSpec] with [name], [wireConstants], and [hasUnknown].
   const EnumSpec({
     required this.name,
     required this.wireConstants,
     required this.hasUnknown,
   });
 
+  /// Dart enum type name.
   final String name;
+
+  /// Ordered wire constant names excluding `unknown`.
   final List<String> wireConstants;
+
+  /// Whether the enum declares an `unknown` fallback constant.
   final bool hasUnknown;
 }
 
 /// Metadata for a single serialized field of a model class.
 class FieldSpec {
-  /// Creates a [FieldSpec].
+  /// Creates a [FieldSpec] from [element] with [name], [wireName], [number],
+  /// [type], [nullable], and [intMode].
   const FieldSpec({
     required this.element,
     required this.name,
@@ -35,28 +41,54 @@ class FieldSpec {
     required this.intMode,
   });
 
+  /// Backing analyzer element for this field.
   final FieldElement element;
+
+  /// Dart field identifier name.
   final String name;
+
+  /// Wire key name used by CBOR and map encoders.
   final String wireName;
+
+  /// Assigned Protobuf field number.
   final int number;
+
+  /// Static Dart type of the field.
   final DartType type;
+
+  /// Whether the field type is nullable.
   final bool nullable;
+
+  /// Protobuf integer wire encoding strategy.
   final IntWireMode intMode;
 }
 
 /// Shared analyzer utilities for inspecting `@BinarySerializable` and `@ProtoMessage` classes.
 class ModelInspector {
+  /// Type checker matching [BinarySerializable].
   static final binarySerializableChecker = TypeChecker.typeNamed(
     BinarySerializable,
   );
+
+  /// Type checker matching [BinaryField].
   static final binaryFieldChecker = TypeChecker.typeNamed(BinaryField);
+
+  /// Type checker matching [ProtoSigned].
   static final protoSignedChecker = TypeChecker.typeNamed(ProtoSigned);
+
+  /// Type checker matching [ProtoFixed].
   static final protoFixedChecker = TypeChecker.typeNamed(ProtoFixed);
+
+  /// Type checker matching [ProtoMessage].
   static final protoMessageChecker = TypeChecker.typeNamed(ProtoMessage);
+
+  /// Type checker matching [ProtoNumber].
   static final protoNumberChecker = TypeChecker.typeNamed(ProtoNumber);
+
+  /// Type checker matching [ProtoOrder].
   static final protoOrderChecker = TypeChecker.typeNamed(ProtoOrder);
 
-  /// Returns non-static, non-private instance fields with backing storage.
+  /// Returns non-static, non-private instance fields declared on [model].
   static List<FieldElement> instanceFields(ClassElement model) => model.fields
       .where(
         (field) =>
@@ -66,7 +98,7 @@ class ModelInspector {
       )
       .toList();
 
-  /// Resolves field specs ordered by Protobuf field number.
+  /// Resolves field specs for [model] ordered by Protobuf field number.
   static List<FieldSpec> inspectFields(ClassElement model) {
     final fields = instanceFields(model);
     final numbers = resolveFieldNumbers(model, fields);
@@ -86,8 +118,8 @@ class ModelInspector {
     return specs;
   }
 
-  /// Resolves field numbers using `@BinaryField(number:)` / `@ProtoNumber(n)` or
-  /// 1-based declaration order.
+  /// Resolves field numbers for [fields] of [model] using explicit
+  /// annotations or 1-based declaration order.
   static List<MapEntry<FieldElement, int>> resolveFieldNumbers(
     ClassElement model,
     List<FieldElement> fields,
@@ -126,6 +158,7 @@ class ModelInspector {
     return entries;
   }
 
+  /// Reads an explicit Protobuf field number from [field] on [model], if any.
   static int? _readExplicitNumber(FieldElement field, ClassElement model) {
     final binaryAnn = binaryFieldChecker.firstAnnotationOf(field);
     if (binaryAnn != null) {
@@ -145,7 +178,7 @@ class ModelInspector {
     return null;
   }
 
-  /// Resolves the CBOR / map wire key name:
+  /// Resolves the CBOR / map wire key name for [field]:
   /// `@BinaryField(name:)` > `@JsonKey(name:)` > Dart field name.
   static String resolveWireName(FieldElement field) {
     final binaryAnn = binaryFieldChecker.firstAnnotationOf(field);
@@ -159,6 +192,7 @@ class ModelInspector {
     return field.displayName;
   }
 
+  /// Finds the first annotation named [name] attached to [element].
   static DartObject? _findAnnotationByName(Element element, String name) {
     for (final meta in element.metadata.annotations) {
       final obj = meta.computeConstantValue();
@@ -176,7 +210,8 @@ class ModelInspector {
     return IntWireMode.varint;
   }
 
-  /// Reads enum metadata respecting `@ProtoOrder(n)` and excluding `unknown`.
+  /// Reads enum metadata for [type] respecting `@ProtoOrder(n)` and excluding
+  /// `unknown`.
   static EnumSpec? inspectEnum(DartType? type) {
     if (type is! InterfaceType) return null;
     final element = type.element;
@@ -220,6 +255,7 @@ class ModelInspector {
     );
   }
 
+  /// Sorts enum constants of [element] by explicit [ranks], rejecting duplicates.
   static List<String> _sortByRank(
     EnumElement element,
     Map<FieldElement, int> ranks,
@@ -263,7 +299,7 @@ class ModelInspector {
     return el is ClassElement && protoMessageChecker.hasAnnotationOf(el);
   }
 
-  /// Escapes a Dart single-quoted string literal.
+  /// Escapes [value] as a Dart single-quoted string literal.
   static String quote(String value) =>
       "'${value.replaceAll('\\', '\\\\').replaceAll("'", "\\'").replaceAll('\$', '\\\$')}'";
 }

@@ -16,25 +16,34 @@ class CborReader {
     : end = end ?? _bytes.length;
 
   final Uint8List _bytes;
+
+  /// Current read cursor inside [_bytes].
   int offset;
+
+  /// Exclusive upper bound for reading within [_bytes].
   final int end;
   ByteData? _byteData;
 
+  /// Lazily created [ByteData] view over [_bytes].
   ByteData get _data => _byteData ??= ByteData.sublistView(_bytes);
 
+  /// Whether the reader cursor has reached [end].
   bool get isAtEnd => offset >= end;
 
+  /// Throws a [FormatException] if fewer than [count] bytes remain.
   void _requireBytes(int count) {
     if (offset + count > end) {
       throw const FormatException('Truncated CBOR input');
     }
   }
 
+  /// Reads and returns the next unsigned byte.
   int _readByte() {
     _requireBytes(1);
     return _bytes[offset++];
   }
 
+  /// Decodes the unsigned argument encoded by CBOR [additional] info bits.
   int _readArg(int additional) {
     if (additional < 24) return additional;
     if (additional == 24) return _readByte();
@@ -62,6 +71,7 @@ class CborReader {
     throw FormatException('Invalid CBOR additional info: $additional');
   }
 
+  /// Consumes any leading CBOR semantic tags (major type 6).
   void _unwrapTags() {
     while (offset < end && (_bytes[offset] >> 5) == 6) {
       final add = _readByte() & 0x1f;
@@ -262,7 +272,7 @@ class CborReader {
     }
   }
 
-  /// Iterates over a definite- or indefinite-length CBOR map without key normalization.
+  /// Iterates over a CBOR map without key normalization, invoking [onEntry].
   void readTypedMap(void Function() onEntry) {
     _unwrapTags();
     final head = _readByte();
@@ -287,7 +297,7 @@ class CborReader {
     }
   }
 
-  /// Iterates over a definite- or indefinite-length CBOR array.
+  /// Iterates over a CBOR array, invoking [onElement] for each item.
   void readArray(void Function() onElement) {
     _unwrapTags();
     final head = _readByte();
@@ -343,6 +353,7 @@ class CborReader {
     }
   }
 
+  /// Skips a definite- or indefinite-length byte/text string using [add].
   void _skipBytesOrString(int add) {
     if (add == 31) {
       _skipIndefinite(itemsPerEntry: 1);
@@ -353,6 +364,7 @@ class CborReader {
     offset += len;
   }
 
+  /// Skips an array or map using [add] and [itemsPerEntry] items per entry.
   void _skipItems(int add, {required int itemsPerEntry}) {
     if (add == 31) {
       _skipIndefinite(itemsPerEntry: itemsPerEntry);
@@ -364,6 +376,7 @@ class CborReader {
     }
   }
 
+  /// Skips items until CBOR break (`0xff`), advancing [itemsPerEntry] at a time.
   void _skipIndefinite({required int itemsPerEntry}) {
     while (true) {
       _requireBytes(1);
@@ -377,6 +390,7 @@ class CborReader {
     }
   }
 
+  /// Skips a simple value or floating-point payload described by [add].
   void _skipSimpleOrFloat(int add) {
     final width = switch (add) {
       24 => 1,
@@ -390,6 +404,7 @@ class CborReader {
     offset += width;
   }
 
+  /// Decodes an IEEE-754 binary16 integer [half] into a `double`.
   static double _decodeFloat16(int half) {
     final sign = (half & 0x8000) != 0 ? -1.0 : 1.0;
     final exp = (half >> 10) & 0x1f;
@@ -416,8 +431,10 @@ class CborWriter {
   ByteData? _byteData;
   int _length = 0;
 
+  /// Lazily created [ByteData] view over [_buffer].
   ByteData get _data => _byteData ??= ByteData.sublistView(_buffer);
 
+  /// Grows [_buffer] if appending [extra] bytes would exceed its capacity.
   void _ensureCapacity(int extra) {
     final needed = _length + extra;
     if (needed <= _buffer.length) return;
@@ -430,6 +447,7 @@ class CborWriter {
     _byteData = null;
   }
 
+  /// Writes a CBOR item header for [major] type and unsigned [arg].
   void _writeHead(int major, int arg) {
     final prefix = major << 5;
     if (arg < 24) {
@@ -464,7 +482,7 @@ class CborWriter {
     }
   }
 
-  /// Writes a signed integer (major type 0 for `>= 0`, major type 1 for `< 0`).
+  /// Writes signed integer [value] (major type 0 for `>= 0`, 1 for `< 0`).
   void writeInt(int value) {
     if (value >= 0) {
       _writeHead(0, value);
@@ -473,7 +491,7 @@ class CborWriter {
     }
   }
 
-  /// Writes an IEEE-754 float64 value (`0xfb`).
+  /// Writes IEEE-754 float64 [value] (`0xfb`).
   void writeDouble(double value) {
     _ensureCapacity(9);
     _buffer[_length++] = 0xfb;
@@ -481,7 +499,7 @@ class CborWriter {
     _length += 8;
   }
 
-  /// Writes a boolean (`0xf5` for `true`, `0xf4` for `false`).
+  /// Writes boolean [value] (`0xf5` for `true`, `0xf4` for `false`).
   void writeBool(bool value) {
     _ensureCapacity(1);
     _buffer[_length++] = value ? 0xf5 : 0xf4;
@@ -493,7 +511,7 @@ class CborWriter {
     _buffer[_length++] = 0xf6;
   }
 
-  /// Writes a definite-length UTF-8 string (major type 3).
+  /// Writes definite-length UTF-8 string [value] (major type 3).
   void writeString(String value) {
     final encoded = utf8.encode(value);
     _writeHead(3, encoded.length);
@@ -502,7 +520,7 @@ class CborWriter {
     _length += encoded.length;
   }
 
-  /// Writes a definite-length byte string (major type 2).
+  /// Writes definite-length byte string [bytes] (major type 2).
   void writeBytes(List<int> bytes) {
     _writeHead(2, bytes.length);
     _ensureCapacity(bytes.length);
@@ -510,22 +528,22 @@ class CborWriter {
     _length += bytes.length;
   }
 
-  /// Writes a `DateTime` formatted as an ISO-8601 string.
+  /// Writes [value] formatted as an ISO-8601 string.
   void writeDateTime(DateTime value) {
     writeString(formatFastDateTime(value));
   }
 
-  /// Writes a definite-length array header (major type 4).
+  /// Writes a definite-length array header of [length] elements.
   void writeArrayHeader(int length) {
     _writeHead(4, length);
   }
 
-  /// Writes a definite-length map header (major type 5).
+  /// Writes a definite-length map header of [length] entries.
   void writeMapHeader(int length) {
     _writeHead(5, length);
   }
 
-  /// Appends pre-encoded CBOR bytes verbatim (used for cross-file/generic items).
+  /// Appends pre-encoded CBOR [bytes] verbatim.
   void writeRawBytes(Uint8List bytes) {
     _ensureCapacity(bytes.length);
     _buffer.setRange(_length, _length + bytes.length, bytes);

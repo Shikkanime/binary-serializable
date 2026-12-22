@@ -35,6 +35,8 @@ class ProtoSchemaGenerator extends Generator {
         '${declarations.toString().trimRight()}\n';
   }
 
+  /// Emits the `ProtoSchema` declaration for [model], tracking cross-file
+  /// [imports] relative to [selfUri].
   String _schemaFor(ClassElement model, String selfUri, Set<String> imports) {
     final specs = ModelInspector.inspectFields(model);
     final buffer = StringBuffer()
@@ -53,6 +55,8 @@ class ProtoSchemaGenerator extends Generator {
     return buffer.toString().trimRight();
   }
 
+  /// Emits a `ProtoField(...)` literal for [field], recording [imports] outside
+  /// [selfUri].
   String _fieldLiteral(FieldSpec field, String selfUri, Set<String> imports) {
     final type = field.type;
     final nullable = type.nullabilitySuffix == NullabilitySuffix.question;
@@ -96,6 +100,8 @@ class ProtoSchemaGenerator extends Generator {
     );
   }
 
+  /// Maps element [type] of [field] to its Protobuf kind and message schema,
+  /// adding external [imports] relative to [selfUri].
   ({String kind, String? message}) _elementSpec(
     DartType? type,
     FieldSpec field,
@@ -122,6 +128,7 @@ class ProtoSchemaGenerator extends Generator {
     );
   }
 
+  /// Returns the legacy `ProtoKind` name for scalar [type], or `null`.
   String? _scalarKind(DartType type) {
     if (ModelInspector.isCoreType(type, 'String') ||
         ModelInspector.isCoreType(type, 'DateTime')) {
@@ -134,6 +141,8 @@ class ProtoSchemaGenerator extends Generator {
     return null;
   }
 
+  /// Formats a `ProtoField` literal with [name], [kind], [repeated], [nullable],
+  /// optional [enumValues], and optional nested [message].
   String _literal(
     String name,
     String kind, {
@@ -155,6 +164,7 @@ class ProtoSchemaGenerator extends Generator {
     return 'ProtoField($arguments)';
   }
 
+  /// Computes the generated `.proto.dart` import URI for [type].
   String _generatedUri(ClassElement type) {
     final uri = type.library.uri;
     if (!uri.path.endsWith('.dart')) {
@@ -171,6 +181,7 @@ class ProtoSchemaGenerator extends Generator {
     throw StateError('Cannot locate the generated schema of ${type.name}');
   }
 
+  /// Computes the `.proto.dart` URI corresponding to [inputId].
   String _selfProtoUri(AssetId inputId) {
     var path = inputId.path;
     if (path.startsWith('lib/')) {
@@ -183,6 +194,7 @@ class ProtoSchemaGenerator extends Generator {
     return inputId.pathSegments.last.replaceFirst('.dart', '.proto.dart');
   }
 
+  /// Converts [className] to its lowerCamelCase `ProtoSchema` identifier.
   String _schemaName(String className) =>
       '${className[0].toLowerCase()}${className.substring(1)}ProtoSchema';
 }

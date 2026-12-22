@@ -6,10 +6,11 @@ import 'src/proto_schema_generator.dart';
 
 /// Generates direct single-pass Protobuf and CBOR decoders and encoders
 /// (`_$ModelFromProtobuf`, `_$ModelToProtobuf`, `_$ModelFromCbor`, `_$ModelToCbor`)
-/// into the shared `*.g.dart` part file alongside `json_serializable`.
+/// into the shared `*.g.dart` part file using [options].
 Builder binarySerializableBuilder(BuilderOptions options) =>
     SharedPartBuilder([BinarySerializableGenerator()], 'binary_serializable');
 
-/// Legacy builder generating one `<model>.proto.dart` schema library per `@ProtoMessage` model.
+/// Legacy builder generating one `<model>.proto.dart` schema library per
+/// `@ProtoMessage` model using [options].
 Builder protoSchemaBuilder(BuilderOptions options) =>
     LibraryBuilder(ProtoSchemaGenerator(), generatedExtension: '.proto.dart');

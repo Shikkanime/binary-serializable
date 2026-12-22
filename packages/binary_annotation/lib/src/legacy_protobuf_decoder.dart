@@ -15,7 +15,8 @@ enum ProtoKind {
 
 /// Description of one field of a protobuf message for [decodeProtobuf].
 class ProtoField {
-  /// Describes a single field in a [ProtoSchema].
+  /// Describes a single field in a [ProtoSchema] with [name], [kind],
+  /// [repeated], [nullable], [enumValues], and [message].
   const ProtoField(
     this.name,
     this.kind, {
@@ -25,24 +26,36 @@ class ProtoField {
     this.message,
   });
 
+  /// Field name matching the decoded map key.
   final String name;
+
+  /// Protobuf wire kind carried by this field.
   final ProtoKind kind;
+
+  /// Whether this field decodes into a list of values.
   final bool repeated;
+
+  /// Whether omitted values default to `null`.
   final bool nullable;
+
+  /// Ordered wire constant names when [kind] is [ProtoKind.enumeration].
   final List<String>? enumValues;
+
+  /// Nested message schema when [kind] is [ProtoKind.message].
   final ProtoSchema? message;
 }
 
 /// Description of a protobuf message, indexed by field number.
 class ProtoSchema {
-  /// Creates a [ProtoSchema] indexed by wire field number.
+  /// Creates a [ProtoSchema] indexed by wire field numbers in [fields].
   const ProtoSchema(this.fields);
 
+  /// Mapping from Protobuf field number to its [ProtoField] description.
   final Map<int, ProtoField> fields;
 }
 
-/// Legacy schema-driven Protobuf decoder returning a `Map<String, dynamic>`
-/// suitable for `json_serializable` `fromJson` factories.
+/// Decodes [bytes] using [schema] into a `Map<String, dynamic>` suitable for
+/// `json_serializable` `fromJson` factories.
 ///
 /// Uses [ProtobufReader] internally (zero-copy slices, bounds-checked `skip`,
 /// signed varints, `double`/`float`, `bytes`, and proper nullable defaults).
@@ -50,6 +63,7 @@ class ProtoSchema {
 Map<String, dynamic> decodeProtobuf(Uint8List bytes, ProtoSchema schema) =>
     _decodeProtobufRange(ProtobufReader(bytes), bytes.length, schema);
 
+/// Decodes a message from [reader] up to [end] according to [schema].
 Map<String, dynamic> _decodeProtobufRange(
   ProtobufReader reader,
   int end,
@@ -79,6 +93,7 @@ Map<String, dynamic> _decodeProtobufRange(
   return values;
 }
 
+/// Decodes a packed repeated [field] of [wireType] from [reader] into [values].
 void _decodePackedField(
   ProtobufReader reader,
   Map<String, dynamic> values,
@@ -91,6 +106,7 @@ void _decodePackedField(
   }
 }
 
+/// Decodes one non-packed [field] of [wireType] from [reader] into [values].
 void _decodeField(
   ProtobufReader reader,
   Map<String, dynamic> values,
@@ -123,6 +139,8 @@ void _decodeField(
   }
 }
 
+/// Reads [field] from [reader] into [values] via [read] when [wireType] equals
+/// [expectedWire]; otherwise skips it.
 void _readWithWire(
   ProtobufReader reader,
   Map<String, dynamic> values,
@@ -138,6 +156,7 @@ void _readWithWire(
   _add(values, field, read());
 }
 
+/// Decodes float32 or float64 [field] of [wireType] from [reader] into [values].
 void _decodeFloatField(
   ProtobufReader reader,
   Map<String, dynamic> values,
@@ -153,11 +172,13 @@ void _decodeFloatField(
   }
 }
 
+/// Returns whether [kind] supports Protobuf packed repeated encoding.
 bool _isPackable(ProtoKind kind) =>
     kind == ProtoKind.integer ||
     kind == ProtoKind.boolean ||
     kind == ProtoKind.enumeration;
 
+/// Returns the default decoded value for [field] when omitted on the wire.
 dynamic _defaultValue(ProtoField field) {
   if (field.repeated) return <dynamic>[];
   if (field.nullable) return null;
@@ -173,6 +194,7 @@ dynamic _defaultValue(ProtoField field) {
   };
 }
 
+/// Reads a scalar value for [field] with [wireType] from [reader].
 dynamic _readScalar(ProtobufReader reader, ProtoField field, int wireType) {
   final value = reader.readVarint();
 
@@ -187,6 +209,7 @@ dynamic _readScalar(ProtobufReader reader, ProtoField field, int wireType) {
   };
 }
 
+/// Stores or appends decoded [value] for [field] inside [values].
 void _add(Map<String, dynamic> values, ProtoField field, dynamic value) {
   if (field.repeated) {
     (values[field.name] as List<dynamic>).add(value);

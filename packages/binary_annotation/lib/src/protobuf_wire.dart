@@ -15,12 +15,18 @@ class ProtobufReader {
     : end = end ?? _bytes.length;
 
   final Uint8List _bytes;
+
+  /// Current read cursor inside [_bytes].
   int offset;
+
+  /// Exclusive upper bound for reading within [_bytes].
   final int end;
   ByteData? _byteData;
 
+  /// Lazily created [ByteData] view over [_bytes].
   ByteData get _data => _byteData ??= ByteData.sublistView(_bytes);
 
+  /// Whether the reader cursor has reached [end].
   bool get isAtEnd => offset >= end;
 
   /// Reads one unsigned/signed base-128 varint.
@@ -51,6 +57,7 @@ class ProtobufReader {
     return _readVarintJs(first);
   }
 
+  /// Reads a varint starting from [first] on JS runtimes without 64-bit shifts.
   int _readVarintJs(int first) {
     // Accumulate into two unsigned 32-bit halves to preserve precision on JS.
     var lo = first & 0x7f;
@@ -202,6 +209,7 @@ class ProtobufReader {
     }
   }
 
+  /// Throws a [FormatException] if fewer than [count] bytes remain.
   void _requireBytes(int count) {
     if (offset + count > end) {
       throw const FormatException('Truncated protobuf field');
@@ -219,8 +227,10 @@ class ProtobufWriter {
   ByteData? _byteData;
   int _length = 0;
 
+  /// Lazily created [ByteData] view over [_buffer].
   ByteData get _data => _byteData ??= ByteData.sublistView(_buffer);
 
+  /// Grows [_buffer] if appending [extra] bytes would exceed its capacity.
   void _ensureCapacity(int extra) {
     final needed = _length + extra;
     if (needed <= _buffer.length) return;
@@ -233,6 +243,7 @@ class ProtobufWriter {
     _byteData = null;
   }
 
+  /// Appends a single [byte] to [_buffer].
   void _writeByte(int byte) {
     _ensureCapacity(1);
     _buffer[_length++] = byte;
@@ -243,7 +254,7 @@ class ProtobufWriter {
     writeVarint((fieldNumber << 3) | wireType);
   }
 
-  /// Writes a base-128 varint (supporting negative ints via 10-byte two's complement).
+  /// Writes base-128 varint [value] (negative ints use 10-byte two's complement).
   void writeVarint(int value) {
     if (value >= 0 && value < 0x80) {
       _writeByte(value);
@@ -263,6 +274,7 @@ class ProtobufWriter {
     _writeVarintJs(value);
   }
 
+  /// Encodes varint [value] on JS runtimes without 64-bit bitwise shifts.
   void _writeVarintJs(int value) {
     if (value >= 0) {
       var v = value;
@@ -301,7 +313,7 @@ class ProtobufWriter {
     }
   }
 
-  /// Writes a ZigZag-encoded signed varint (`sint32` / `sint64`).
+  /// Writes ZigZag-encoded signed varint [value] (`sint32` / `sint64`).
   void writeZigZagInt(int value) {
     if (!_isJs) {
       writeVarint((value << 1) ^ (value >> 63));
@@ -310,7 +322,7 @@ class ProtobufWriter {
     writeVarint(value >= 0 ? value * 2 : (-value) * 2 - 1);
   }
 
-  /// Writes a little-endian 64-bit integer (`fixed64`).
+  /// Writes little-endian 64-bit integer [value] (`fixed64`).
   void writeFixed64(int value) {
     _ensureCapacity(8);
     if (!_isJs) {
@@ -324,25 +336,25 @@ class ProtobufWriter {
     _length += 8;
   }
 
-  /// Writes a tagged varint integer field.
+  /// Writes varint integer [value] tagged with [fieldNumber].
   void writeInt(int fieldNumber, int value) {
     writeTag(fieldNumber, 0);
     writeVarint(value);
   }
 
-  /// Writes a tagged ZigZag signed integer field.
+  /// Writes ZigZag signed integer [value] tagged with [fieldNumber].
   void writeSignedInt(int fieldNumber, int value) {
     writeTag(fieldNumber, 0);
     writeZigZagInt(value);
   }
 
-  /// Writes a tagged fixed64 integer field.
+  /// Writes fixed64 integer [value] tagged with [fieldNumber].
   void writeFixedInt(int fieldNumber, int value) {
     writeTag(fieldNumber, 1);
     writeFixed64(value);
   }
 
-  /// Writes a tagged IEEE-754 float64 field.
+  /// Writes IEEE-754 float64 [value] tagged with [fieldNumber].
   void writeDouble(int fieldNumber, double value) {
     writeTag(fieldNumber, 1);
     _ensureCapacity(8);
@@ -350,19 +362,19 @@ class ProtobufWriter {
     _length += 8;
   }
 
-  /// Writes a tagged boolean field.
+  /// Writes boolean [value] tagged with [fieldNumber].
   void writeBool(int fieldNumber, bool value) {
     writeTag(fieldNumber, 0);
     _writeByte(value ? 1 : 0);
   }
 
-  /// Writes a tagged UTF-8 string field.
+  /// Writes UTF-8 string [value] tagged with [fieldNumber].
   void writeString(int fieldNumber, String value) {
     final encoded = utf8.encode(value);
     writeBytes(fieldNumber, encoded);
   }
 
-  /// Writes a tagged raw bytes field.
+  /// Writes raw [bytes] tagged with [fieldNumber].
   void writeBytes(int fieldNumber, List<int> bytes) {
     writeTag(fieldNumber, 2);
     writeVarint(bytes.length);
@@ -371,12 +383,12 @@ class ProtobufWriter {
     _length += bytes.length;
   }
 
-  /// Writes a tagged ISO-8601 `DateTime` field.
+  /// Writes ISO-8601 [value] tagged with [fieldNumber].
   void writeDateTime(int fieldNumber, DateTime value) {
     writeString(fieldNumber, formatFastDateTime(value));
   }
 
-  /// Writes a tagged nested message encoded by [encode].
+  /// Writes a nested message for [fieldNumber] encoded by [encode].
   void writeNested(
     int fieldNumber,
     void Function(ProtobufWriter nested) encode,
@@ -386,7 +398,7 @@ class ProtobufWriter {
     writeBytes(fieldNumber, nested.toBytesView());
   }
 
-  /// Writes raw bytes of a pre-encoded nested message.
+  /// Writes pre-encoded nested message [bytes] tagged with [fieldNumber].
   void writeRawMessage(int fieldNumber, Uint8List bytes) {
     writeBytes(fieldNumber, bytes);
   }

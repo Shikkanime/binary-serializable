@@ -63,6 +63,8 @@ class BinarySerializableGenerator
   // Protobuf decoder
   // ---------------------------------------------------------------------------
 
+  /// Emits Protobuf decoder helpers for [model] and [fields] into [out],
+  /// passing [typeParams] and resolving nested types against [currentLibrary].
   void _emitProtobufDecoder(
     StringBuffer out,
     ClassElement model,
@@ -136,6 +138,8 @@ class BinarySerializableGenerator
     out.writeln('}');
   }
 
+  /// Emits one Protobuf switch case reading [field] into [target] inside [out],
+  /// honoring [typeParams] and [currentLibrary].
   void _emitProtoReadCase(
     StringBuffer out,
     FieldSpec field,
@@ -215,6 +219,8 @@ class BinarySerializableGenerator
     );
   }
 
+  /// Builds a Dart expression reading [type] with [intMode], [typeParams],
+  /// [currentLibrary], and optional [wireVar] from `reader`.
   String _protoReadValueExpr(
     DartType type,
     IntWireMode intMode,
@@ -241,6 +247,7 @@ class BinarySerializableGenerator
     );
   }
 
+  /// Builds a read expression for scalar [type] using [intMode] and [wireVar].
   String? _protoScalarReadExpr(
     DartType type,
     IntWireMode intMode,
@@ -267,6 +274,7 @@ class BinarySerializableGenerator
     return null;
   }
 
+  /// Builds a switch expression decoding enum [spec] from a varint.
   String _protoEnumDecodeExpr(EnumSpec spec) {
     final fallback = spec.hasUnknown
         ? '${spec.name}.unknown'
@@ -283,6 +291,8 @@ class BinarySerializableGenerator
   // Protobuf encoder
   // ---------------------------------------------------------------------------
 
+  /// Emits Protobuf encoder helpers for [model] and [fields] into [out],
+  /// honoring [typeParams] and [currentLibrary].
   void _emitProtobufEncoder(
     StringBuffer out,
     ClassElement model,
@@ -341,6 +351,8 @@ class BinarySerializableGenerator
     out.writeln('}');
   }
 
+  /// Emits statements writing [field] from [valueExpr] into [out] at [indent],
+  /// honoring [typeParams] and [currentLibrary].
   void _emitProtoWriteField(
     StringBuffer out,
     FieldSpec field,
@@ -410,6 +422,9 @@ class BinarySerializableGenerator
     );
   }
 
+  /// Emits statements writing a single [type] value at [fieldNumber] from
+  /// [valueExpr] into [out] using [intMode], [typeParams], [currentLibrary],
+  /// [writerVar], and [indent].
   void _emitProtoWriteSingle(
     StringBuffer out,
     int fieldNumber,
@@ -482,6 +497,7 @@ class BinarySerializableGenerator
     );
   }
 
+  /// Builds a switch expression encoding enum [spec] from [valueExpr].
   String _protoEnumEncodeExpr(EnumSpec spec, String valueExpr) {
     final cases = [
       for (var i = 0; i < spec.wireConstants.length; i++)
@@ -495,6 +511,8 @@ class BinarySerializableGenerator
   // CBOR decoder
   // ---------------------------------------------------------------------------
 
+  /// Emits CBOR decoder helpers for [model] and [fields] into [out], honoring
+  /// [typeParams] and [currentLibrary].
   void _emitCborDecoder(
     StringBuffer out,
     ClassElement model,
@@ -561,6 +579,8 @@ class BinarySerializableGenerator
     out.writeln('}');
   }
 
+  /// Emits one CBOR switch case reading [field] into [target] inside [out],
+  /// honoring [typeParams] and [currentLibrary].
   void _emitCborReadCase(
     StringBuffer out,
     FieldSpec field,
@@ -630,6 +650,8 @@ class BinarySerializableGenerator
     );
   }
 
+  /// Builds a Dart expression reading CBOR [type] with [typeParams] and
+  /// [currentLibrary].
   String _cborReadValueExpr(
     DartType type,
     List<String> typeParams,
@@ -652,6 +674,7 @@ class BinarySerializableGenerator
     throw StateError('Unsupported CBOR field type: ${type.getDisplayString()}');
   }
 
+  /// Builds a CBOR read expression for scalar [type], or `null`.
   String? _cborScalarReadExpr(DartType type) {
     if (ModelInspector.isCoreType(type, 'String')) return 'reader.readString()';
     if (ModelInspector.isCoreType(type, 'DateTime')) {
@@ -664,6 +687,7 @@ class BinarySerializableGenerator
     return null;
   }
 
+  /// Builds a switch expression decoding enum [spec] from a CBOR string.
   String _cborEnumDecodeExpr(EnumSpec spec) {
     final fallback = spec.hasUnknown
         ? '${spec.name}.unknown'
@@ -680,6 +704,8 @@ class BinarySerializableGenerator
   // CBOR encoder
   // ---------------------------------------------------------------------------
 
+  /// Emits CBOR encoder helpers for [model] and [fields] into [out], honoring
+  /// [typeParams] and [currentLibrary].
   void _emitCborEncoder(
     StringBuffer out,
     ClassElement model,
@@ -757,6 +783,8 @@ class BinarySerializableGenerator
     out.writeln('}');
   }
 
+  /// Emits CBOR write statements for [type] and [valueExpr] into [out] at
+  /// [indent], honoring [typeParams] and [currentLibrary].
   void _emitCborWriteValue(
     StringBuffer out,
     DartType type,
@@ -809,6 +837,8 @@ class BinarySerializableGenerator
     throw StateError('Unsupported CBOR field type: ${type.getDisplayString()}');
   }
 
+  /// Emits CBOR array encoding for [elem] items from [valueExpr] into [out]
+  /// at [indent], honoring [typeParams] and [currentLibrary].
   void _emitCborWriteList(
     StringBuffer out,
     DartType elem,
@@ -830,6 +860,9 @@ class BinarySerializableGenerator
     out.writeln('$indent}');
   }
 
+  /// Emits CBOR map encoding for [keyType] and [valueType] entries from
+  /// [valueExpr] into [out] at [indent], honoring [typeParams] and
+  /// [currentLibrary].
   void _emitCborWriteMap(
     StringBuffer out,
     DartType keyType,
@@ -860,6 +893,8 @@ class BinarySerializableGenerator
     out.writeln('$indent}');
   }
 
+  /// Returns a single CBOR write statement for scalar [type] and [valueExpr]
+  /// using [typeParams], or `null`.
   String? _cborScalarWriteStmt(
     DartType type,
     String valueExpr,
@@ -896,18 +931,23 @@ class BinarySerializableGenerator
   // Helpers
   // ---------------------------------------------------------------------------
 
+  /// Returns whether [type] is `dart:core` `List`.
   bool _isList(DartType type) => ModelInspector.isCoreType(type, 'List');
 
+  /// Returns whether [type] is `dart:core` `Map`.
   bool _isMap(DartType type) => ModelInspector.isCoreType(type, 'Map');
 
+  /// Returns whether [type] supports Protobuf packed repeated encoding.
   bool _isProtoPackable(DartType type) =>
       ModelInspector.isCoreType(type, 'int') ||
       ModelInspector.isCoreType(type, 'bool') ||
       ModelInspector.isCoreType(type, 'double') ||
       ModelInspector.inspectEnum(type) != null;
 
+  /// Returns the display source string for [type].
   String _typeString(DartType type) => type.getDisplayString();
 
+  /// Returns the default initializer expression for [type] with [typeParams].
   String _defaultExpr(DartType type, List<String> typeParams) {
     if (type.nullabilitySuffix == NullabilitySuffix.question) return 'null';
     if (ModelInspector.isCoreType(type, 'String')) return "''";
@@ -930,6 +970,8 @@ class BinarySerializableGenerator
     );
   }
 
+  /// Builds the constructor invocation for [model] mapping field names via
+  /// [varNames] and enforcing [requiredNestedFields].
   String _constructorCall(
     ClassElement model,
     Map<String, String> varNames,
