@@ -1,0 +1,16 @@
+builders:
+  proto_schemas:
+    import: "package:binary_serializable/builder.dart"
+    builder_factories: ["protoSchemaBuilder"]
+    build_extensions:
+      ".dart": [".proto.dart"]
+    auto_apply: dependents
+    build_to: source
+    required_inputs: [".dart"]
+
+targets:
+  $default:
+    builders:
+      binary_serializable:proto_schemas:
+        generate_for:
+          - test/fixtures/**.dart
