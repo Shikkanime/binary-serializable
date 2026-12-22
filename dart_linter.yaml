@@ -40,5 +40,13 @@ unused_functions:
   enabled: true
   check_public: false
 
+max_file_lines:
+  enabled: true
+  max_lines: 500
+  ignore_comments: true
+  ignore_blank_lines: true
+  exclude_test_files: true
+  excluded_paths: []
+
 conventions:
   enabled: true
